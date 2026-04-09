@@ -1,0 +1,45 @@
+services:
+  db:
+    image: mongo:7
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: expense
+      MONGO_INITDB_ROOT_PASSWORD: expense_pass
+    ports:
+      - "27020:27017"
+    volumes:
+      - mongodata:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')", "-u", "expense", "-p", "expense_pass", "--authenticationDatabase", "admin"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile
+    environment:
+      NODE_ENV: production
+      MONGO_URI: mongodb://expense:expense_pass@db:27017/expense_tracker?authSource=admin
+      JWT_SECRET: expense-tracker-jwt-secret-2025
+      PORT: 3000
+      CORS_ORIGIN: http://localhost:3004
+    ports:
+      - "8013:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend/Dockerfile
+    ports:
+      - "3004:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  mongodata:
